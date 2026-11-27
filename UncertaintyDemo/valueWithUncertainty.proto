@@ -4,7 +4,7 @@ option csharp_namespace = "ProtoCross.Demo";
 
 // Minimal message used by the ProtoCross examples.
 // Behavior for this message lives in valueWithUncertainty.pcross.
-message value_with_uncertainty {
+message ValueWithUncertainty {
   double value = 1;
 
   // positive uncertainty if asymmetric, dual uncertainty if symmetric is true

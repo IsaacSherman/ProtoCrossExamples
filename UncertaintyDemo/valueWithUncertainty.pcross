@@ -1,36 +1,21 @@
 import proto "valueWithUncertainty.proto";
 
-extend value_with_uncertainty {
-  fn Add(right:value_with_uncertainty) -> value_with_uncertainty{
+extend ValueWithUncertainty {
+  fn add(right:ValueWithUncertainty) -> ValueWithUncertainty{
     var newValue : double = value + right.value;
     var upperUncert : double = positive_uncertainty + right.positive_uncertainty; //always the case
     if(right.symmetric && symmetric){
-        return new value_with_uncertainty{
+        return new ValueWithUncertainty{
           positive_uncertainty: upperUncert,
           negative_uncertainty:0, //ignored
           symmetric: true,
           value: newValue
         };
     }
-
-    var lowerUncert : double = negative_uncertainty;      
-      //no longer symmetric, fall through to return b
-      if(symmetric){
-        //right is ace
-        lowerUncert = right.negative_uncertainty + positive_uncertainty;
-      }
-      else{
-        //left is ace, so lowerUncert just needs addition
-        if(right.symmetric){        
-        lowerUncert += right.positive_uncertainty;
-      }
-      else{
-        //both ace
-        lowerUncert += right.negative_uncertainty;
-      }
-    }  
-
-    var b :value_with_uncertainty = new value_with_uncertainty{
+    var leftlowerUncert = get_lower_uncertainty();
+    var rightLowerUncert = right.get_lower_uncertainty();
+    var lowerUncert = leftlowerUncert + rightLowerUncert;
+    var b :ValueWithUncertainty = new ValueWithUncertainty{
       positive_uncertainty: upperUncert,
       negative_uncertainty: lowerUncert,
       symmetric: lowerUncert == upperUncert,
@@ -39,21 +24,16 @@ extend value_with_uncertainty {
     return b;
   }
 
-  fn Subtract(right:value_with_uncertainty)-> value_with_uncertainty{
+  fn subtract(right:ValueWithUncertainty)-> ValueWithUncertainty{
       var leftUpper = positive_uncertainty;
-      var leftLower = positive_uncertainty;
-      if(!symmetric){
-        leftLower = negative_uncertainty;
-      }
+      var leftLower = get_lower_uncertainty();
       var rightUpper = right.positive_uncertainty;
-      var rightLower = right.positive_uncertainty;
-      if(!right.symmetric){
-        rightLower = right.negative_uncertainty;
-      }
+      var rightLower = right.get_lower_uncertainty();
+
       var upperUncert = leftUpper + rightLower;
       var lowerUncert = leftLower + rightUpper;
 
-      return new value_with_uncertainty{
+      return new ValueWithUncertainty{
       positive_uncertainty: upperUncert,
       negative_uncertainty: lowerUncert ,
       symmetric: lowerUncert == upperUncert,
@@ -61,46 +41,145 @@ extend value_with_uncertainty {
     };
   }
 
-  fn AddDouble(right: double) -> value_with_uncertainty{
-    return Add(new value_with_uncertainty{
+  fn add_double(right: double) -> ValueWithUncertainty{
+    return add(new ValueWithUncertainty{
       value: right,
       symmetric: true,
       positive_uncertainty:0
     });
   }
 
-    fn SubtractDouble(right: double) -> value_with_uncertainty{
-    return Subtract(new value_with_uncertainty{
+    fn subtract_double(right: double) -> ValueWithUncertainty{
+    return subtract(new ValueWithUncertainty{
       value: right,
       symmetric: true,
       positive_uncertainty:0
     });
+  }
+
+  fn multiply(right: ValueWithUncertainty) -> ValueWithUncertainty{
+    var newValue = value * right.value;
+    var lowerUncert = get_lower_uncertainty();
+    var upperUncert = positive_uncertainty;
+    var rightLowerUncert = right.get_lower_uncertainty();
+    var rightUpperUncert = right.positive_uncertainty;
+
+    var upperA = value + upperUncert;
+    var lowerA = value - lowerUncert;
+    var upperB = right.value + rightUpperUncert;
+    var lowerB = right.value - rightLowerUncert;
+    var bounds = get_multiplication_bounds(lowerA, lowerB, upperA, upperB);
+    var lower = bounds.try_get_index(0) on_refused fail;//Bounds always returns 
+    var upper = bounds.try_get_index(1) on_refused fail;
+    
+    upper = upper - newValue;
+    lower = newValue - lower;
+
+    return new ValueWithUncertainty{
+      positive_uncertainty: upper,
+      negative_uncertainty: lower,
+      symmetric: lower == upper,
+      value: newValue
+    };
+  }
+
+  fn multiply_double(right: double) -> ValueWithUncertainty{
+    return multiply(new ValueWithUncertainty{
+      value: right,
+      symmetric: true,
+      positive_uncertainty:0
+    });
+  }
+
+  /// Divides this value with uncertainty by another value with uncertainty.  Refuses with an error message if the divisor's range includes zero!
+  fn divide(right: ValueWithUncertainty)  -> ValueWithUncertainty refuses string{
+    if(right.value - right.negative_uncertainty <= 0 && right.value + right.positive_uncertainty >= 0){
+      refuse "Division by a range that includes zero is not allowed";
+    }
+    var newValue = value / right.value;
+    var lowerUncert = get_lower_uncertainty();
+    var upperUncert = positive_uncertainty;
+
+    var rightLower = right.get_lower_uncertainty();
+    var rightUpper = right.positive_uncertainty;
+
+    var lowerA = value - lowerUncert;
+    var upperA = value + upperUncert;
+    var lowerB = right.value - rightLower;
+    var upperB = right.value + rightUpper;
+
+    var bounds = get_division_bounds(lowerA, lowerB, upperA, upperB);
+    var lower = bounds.try_get_index(0) on_refused fail;//Bounds always returns 
+    var upper = bounds.try_get_index(1) on_refused fail;
+    
+    upper = upper - newValue;
+    lower = newValue - lower;
+
+    return new ValueWithUncertainty{
+      positive_uncertainty: upper,
+      negative_uncertainty: lower,
+      symmetric: lower == upper,
+      value: newValue
+    };
+  }
+
+  fn get_lower_uncertainty() -> double{
+    if(symmetric){
+      return positive_uncertainty;
+    }
+    return negative_uncertainty;
   }
 }
 
-
-
-
-factory value_with_uncertainty {
-    fn create_symmetric(value:double, uncertainty: double) -> value_with_uncertainty {
-        //We're ignoring negative uncertainty checks for now
-      var result: value_with_uncertainty = new value_with_uncertainty {
-        value: value,
-        positive_uncertainty: uncertainty,
-        symmetric: true,
-      };
-      
-      return result;
-    }
-    fn create_asymmetric(value:double, positive: double, negative: double) -> value_with_uncertainty {
+factory ValueWithUncertainty {
+  fn create_symmetric(value:double, uncertainty: double) -> ValueWithUncertainty {
       //We're ignoring negative uncertainty checks for now
-      var result: value_with_uncertainty = new value_with_uncertainty {
-        value: value,
-        positive_uncertainty: positive,
-        negative_uncertainty: negative,
-        symmetric: false,
-      };
-      
-      return result;
-    }
+    var result: ValueWithUncertainty = new ValueWithUncertainty {
+      value: value,
+      positive_uncertainty: uncertainty,
+      symmetric: true,
+    };
+    
+    return result;
+  }
+  fn create_asymmetric(value:double, positive: double, negative: double) -> ValueWithUncertainty {
+    //We're ignoring negative uncertainty checks for now
+    var result: ValueWithUncertainty = new ValueWithUncertainty {
+      value: value,
+      positive_uncertainty: positive,
+      negative_uncertainty: negative,
+      symmetric: false,
+    };
+    
+    return result;
+  }
 }
+
+/**** Helper Functions ****/
+/// Returns the minimum and maximum bounds of the product of two intervals defined by their lower and upper bounds.
+helper fn get_multiplication_bounds(aL: double, bL: double, aU: double, bU: double) -> repeated double{
+  var products: repeated double = [    
+    (aL * bL),
+    (aL * bU),
+    (aU * bL),
+    (aU * bU)];     
+  return [
+    _pCrossMath.min(products[0], products[1], products[2], products[3]), 
+    _pCrossMath.max(products[0], products[1], products[2], products[3])
+  ];
+}
+
+helper fn get_division_bounds(aL: double, bL: double, aU: double, bU: double) -> repeated double{
+  var quotients: repeated double = [
+    (aL / bL),
+    (aL / bU),
+    (aU / bL),
+    (aU / bU)
+  ];
+  return [
+    _pCrossMath.min(quotients[0], quotients[1], quotients[2], quotients[3]),
+    _pCrossMath.max(quotients[0], quotients[1], quotients[2], quotients[3])
+  ];
+}
+
+

@@ -1,4 +1,5 @@
 ﻿using ProtoCross.Demo;
+using UncertaintyDemo;
 
 var symmetric = ValueWithUncertaintyFactory.CreateSymmetric(10.0, 0.5);
 var asymmetric = ValueWithUncertaintyFactory.CreateAsymmetric(10.0, 0.75, 0.25);

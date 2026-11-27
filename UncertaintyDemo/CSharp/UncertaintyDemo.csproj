@@ -11,8 +11,12 @@
     <PackageReference Include="Google.Protobuf" Version="3.36.2" />
   </ItemGroup>
 
+
   <ItemGroup>
-    <Compile Include="../generated/csharp/*.cs" />
+    <Compile Include="..\generated\csharp\ProtoCrossArithmetic.g.cs" />
+    <Compile Include="..\generated\csharp\ValueWithUncertainty.cs" />
+    <Compile Include="..\generated\csharp\valueWithUncertainty.g.cs" />
+    <Compile Include="..\generated\csharp\valueWithUncertainty_tests.g.cs" />
   </ItemGroup>
 
 </Project>
