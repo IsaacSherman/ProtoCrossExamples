@@ -93,7 +93,7 @@ extend ValueWithUncertainty {
 
   /// Divides this value with uncertainty by another value with uncertainty.  Refuses with an error message if the divisor's range includes zero!
   fn divide(right: ValueWithUncertainty)  -> ValueWithUncertainty refuses string{
-    if(right.value - right.negative_uncertainty <= 0 && right.value + right.positive_uncertainty >= 0){
+    if(right.value - right.get_lower_uncertainty() <= 0 && right.value + right.positive_uncertainty >= 0){
       refuse "Division by a range that includes zero is not allowed";
     }
     var newValue = value / right.value;
@@ -121,6 +121,14 @@ extend ValueWithUncertainty {
       symmetric: lower == upper,
       value: newValue
     };
+  }
+
+  fn divide_double(right: double) -> ValueWithUncertainty refuses string{
+    return divide(new ValueWithUncertainty{
+      value: right,
+      symmetric: true,
+      positive_uncertainty: 0
+    }) on_refused refuse;
   }
 
   fn get_lower_uncertainty() -> double{

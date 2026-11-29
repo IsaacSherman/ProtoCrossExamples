@@ -490,3 +490,20 @@ test ValueWithUncertainty.divide "dividing an uncertain value by an uncertain on
         symmetric: false,
     };
 }
+
+test ValueWithUncertainty.divide "dividing by a symmetric range that crosses zero refuses" {
+    receiver {
+        value: 10,
+        positive_uncertainty: 3,
+        negative_uncertainty: 2,
+        symmetric: false,
+    }
+
+    arg right = new ValueWithUncertainty {
+        value: 1,
+        positive_uncertainty: 2,
+        symmetric: true,
+    };
+
+    expect refuse "Division by a range that includes zero is not allowed";
+}
